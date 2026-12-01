@@ -18,6 +18,10 @@ detail lives in the auto-generated section of each
 
 ### Fixed
 
+- `migrate-to-portal` names the first releases with the fixes the EVM migration
+  needs: `@subsquid/squid-sdk` 0.8.0 (the fallback leaves a Portal dataset without
+  real-time data at its head; RPC filters match case-insensitively) and
+  `@subsquid/batch-processor` 1.1.1 (deep forks after the switch).
 - `migrate-to-portal` upgrades `@subsquid/typeorm-store` along with the processor
   packages. Older stores failed to compile, or crashed on the first batch.
 - The `RpcClient` for contract calls now gets the retry and timeout settings that

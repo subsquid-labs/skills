@@ -296,7 +296,7 @@ The first at `tsc` on `run(dataSource, db, ...)`, the second on the first batch 
 
 **Cause:** `@subsquid/batch-processor` 1.1.0 and earlier give up when the hot blocks `evm-processor` stored were orphaned and Portal's `previousBlocks` slice does not reach the common ancestor. The database is intact.
 
-**Fix:** upgrade `@subsquid/batch-processor` to a version newer than 1.1.0 and restart.
+**Fix:** upgrade `@subsquid/batch-processor` to 1.1.1 or later and restart.
 
 ### The squid exits on an RPC `429` or `5xx` from a contract call
 
@@ -308,11 +308,11 @@ The first at `tsc` on `run(dataSource, db, ...)`, the second on the first batch 
 
 **Cause:** up to `@subsquid/squid-sdk` 0.7.2 the RPC source compares `where` values case-sensitively; RPC nodes return lowercase hex, so a checksummed address matches nothing. Portal and `evm-processor` were case-insensitive.
 
-**Fix:** lowercase addresses, topics and sighashes in `where`, or upgrade `@subsquid/squid-sdk`.
+**Fix:** upgrade `@subsquid/squid-sdk` to 0.8.0 or later, or lowercase addresses, topics and sighashes in `where`.
 
 ### A fallback source stays at the Portal head and never switches to RPC
 
-On a dataset with `"real_time": false`. **Cause:** in `@subsquid/squid-sdk` 0.7.2 the fallback treats Portal's empty polls at its own head as progress. **Fix:** upgrade `@subsquid/squid-sdk` past 0.7.2.
+On a dataset with `"real_time": false`. **Cause:** in `@subsquid/squid-sdk` 0.7.2 the fallback treats Portal's empty polls at its own head as progress. **Fix:** upgrade `@subsquid/squid-sdk` to 0.8.0 or later.
 
 ### Hot-block rollbacks crash the store
 
@@ -503,7 +503,7 @@ run(dataSource, db, async (raw) => {
 
 Same pattern as the EVM RPC-client step.
 
-For RPC as a second **data source** rather than for handler reads, `@subsquid/squid-sdk` (0.7.0 on 2026-11-11) has `SolanaFallbackDataSourceBuilder` (`@subsquid/squid-sdk/solana/fallback`) and `EvmFallbackDataSourceBuilder` (`@subsquid/squid-sdk/evm/fallback`): an ordered list of Portal and RPC sources that fails over when the active one errors or hangs. See the [fallback reference](https://docs.sqd.dev/en/sdk/squid-sdk/evm/reference/evm-fallback).
+For RPC as a second **data source** rather than for handler reads, `@subsquid/squid-sdk` (0.8.0 or later) has `SolanaFallbackDataSourceBuilder` (`@subsquid/squid-sdk/solana/fallback`) and `EvmFallbackDataSourceBuilder` (`@subsquid/squid-sdk/evm/fallback`): an ordered list of Portal and RPC sources that fails over when the active one errors or hangs. See the [fallback reference](https://docs.sqd.dev/en/sdk/squid-sdk/evm/reference/evm-fallback).
 
 ### `@subsquid/borsh` typed decoders fail after the upgrade
 

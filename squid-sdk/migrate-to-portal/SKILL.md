@@ -77,7 +77,7 @@ An EVM squid keeps its database and continues from the last block it processed; 
 
 Continuing requires:
 - the same database, the same `stateSchema`, and the same `supportHotBlocks` value as before;
-- `@subsquid/batch-processor` newer than 1.1.0 when the store keeps hot blocks (1.1.0 and earlier can exit with `Unable to process fork` when the old processor's last hot blocks were orphaned);
+- `@subsquid/batch-processor` 1.1.1 or later when the store keeps hot blocks (1.1.0 and earlier can exit with `Unable to process fork` when the old processor's last hot blocks were orphaned);
 - no schema or handler change that would need a re-sync on its own.
 - awareness of two pre-existing traps the switch can expose: a squid synced with `evm-processor` below 1.9.0 stores entity IDs as `<height>-<index>-<hash>` (new rows get `<height>-<hash>-<index>`, so code that rebuilds an old entity's ID misses it), and Portal batches are far larger than RPC ones, so a handler that registers factory children only after its batch loop drops their same-batch events. Read the handler for both before deploying.
 
