@@ -154,7 +154,7 @@ Some skills benefit from MCP servers (configured in `.claude/settings.json` at t
 
 ## Integration with Pipes SDK
 
-Pipes-related skills generate projects with an exact CLI version, `pnpx @subsquid/pipes-cli@1.0.0-beta.3` on 2026-11-11, so the documented config keys match the CLI that runs. That version is also the `latest` dist-tag; `beta` and `alpha` point at older builds. Re-check with `npm view @subsquid/pipes-cli dist-tags --json`. Skills should:
+Pipes-related skills generate projects with an exact CLI version, `npx @subsquid/pipes-cli@1.0.0` on 2026-12-11, so the documented config keys match the CLI that runs. That version is also the `latest` dist-tag; `beta` and `alpha` point at older prereleases. Re-check with `npm view @subsquid/pipes-cli dist-tags --json`. Skills should:
 
 - Use the published npm package (not local SDK paths)
 - Reference `docs.sqd.dev` for documentation

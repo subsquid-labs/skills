@@ -259,7 +259,7 @@ import { createClient } from '@clickhouse/client'
 
 const client = createClient({
   url: process.env.CLICKHOUSE_URL || 'http://localhost:8123',
-  database: process.env.CLICKHOUSE_DB || 'my_dashboard',
+  database: process.env.CLICKHOUSE_DATABASE || 'my_dashboard', // note: ClickHouse server container uses CLICKHOUSE_DB
   password: process.env.CLICKHOUSE_PASSWORD,
   clickhouse_settings: {
     date_time_output_format: 'iso',  // returns ISO strings, not Unix timestamps

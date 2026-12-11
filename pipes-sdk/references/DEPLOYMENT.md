@@ -25,8 +25,10 @@ docker run -d \
   -v clickhouse-data:/var/lib/clickhouse \
   -e CLICKHOUSE_PASSWORD \
   -e CLICKHOUSE_USER=default \
-  clickhouse/clickhouse-server:latest
+  clickhouse/clickhouse-server:26.8
 ```
+
+> **CLI `1.0.0` Docker files:** Generated projects ship a production `Dockerfile` (`exec node dist/index.js` so `SIGTERM` triggers graceful shutdown, production dependencies only, committed `migrations/` only) and `docker-compose.yml` with the indexer service named **`pipe`** (`restart: on-failure:5`, `stop_grace_period: 40s`, `127.0.0.1` port bindings, named volumes, `clickhouse/clickhouse-server:26.8` or `postgres:18`). Note the env-var difference: the indexer reads **`CLICKHOUSE_DATABASE`**, while the ClickHouse server container reads **`CLICKHOUSE_DB`**.
 
 ### CORS Configuration (Required for Browser Dashboards)
 
@@ -90,7 +92,7 @@ docker run -d \
   -v $(pwd)/clickhouse-config/cors.xml:/etc/clickhouse-server/config.d/cors.xml \
   -e CLICKHOUSE_PASSWORD \
   -e CLICKHOUSE_USER=default \
-  clickhouse/clickhouse-server:latest
+  clickhouse/clickhouse-server:26.8
 ```
 
 **For an existing container**, copy the config and restart:
@@ -119,7 +121,7 @@ if [ -z "$EXISTING" ]; then
     -p 127.0.0.1:8123:8123 -p 127.0.0.1:9000:9000 \
     -e CLICKHOUSE_PASSWORD \
     -e CLICKHOUSE_USER=default \
-    clickhouse/clickhouse-server:latest
+    clickhouse/clickhouse-server:26.8
   CONTAINER_NAME="clickhouse"
 else
   CONTAINER_NAME=$EXISTING
@@ -173,8 +175,8 @@ INDEXER_PID=$!
 ```
 
 Check the first log line:
-- `"Start indexing from [start-block]"` — correct
-- `"Resuming from [different-block]"` — wrong, clear sync table (Step 4) and restart
+- `"Start indexing from block [start-block]"` — correct
+- `"Resuming indexing from block [different-block]"` — wrong, clear the confirmed cursor row (Step 4) and restart
 
 ### Local Validation (30-Second Check)
 
@@ -296,7 +298,7 @@ cd [project-path]
 npm run dev
 ```
 
-Check the first log line — same rule as local: `"Start indexing from X"` is correct, `"Resuming from X"` means sync table conflict.
+Check the first log line — same rule as local: `"Start indexing from block X"` is correct, `"Resuming indexing from block X"` means sync table conflict.
 
 ### Cloud Validation (30-Second Check)
 
@@ -351,9 +353,9 @@ ClickHouse Cloud is the database. The indexer process itself can run anywhere:
 **Railway quick reference:**
 
 For an authorized deployment, configure `CLICKHOUSE_URL`, `CLICKHOUSE_DATABASE`,
-and `CLICKHOUSE_USER` for the target service. Supply `CLICKHOUSE_PASSWORD` through
+and `CLICKHOUSE_USER` (plus optional `PORTAL_API_KEY` and `RPC_URL` if using `rpcFallback`) for the target service. Supply `CLICKHOUSE_PASSWORD` through
 Railway's secret-variable interface or an approved secret manager, then deploy
-the indexer using the project's normal workflow. Do not include secret values
+the indexer using the project's normal workflow (for Pipes UI `1.0.0`, pass `PIPES_UI_CONFIG` pointing to `config.yaml` and `PORT`; there is no `METRICS_SERVER_URL` env var). Do not include secret values
 in CLI arguments or deployment summaries.
 
 ### Cloud Deployment Summary Template
@@ -403,7 +405,7 @@ docker stop clickhouse && docker rm clickhouse
 
 **Fix**: Run the Create Database step (Step 3 for local, Step 2 for cloud)
 
-### Wrong Start Block ("Resuming from X")
+### Wrong Start Block ("Resuming indexing from block X")
 
 **Cause**: The pipe resumed from a cursor row keyed by its source `id` or explicit target `settings.id`.
 
@@ -416,7 +418,7 @@ docker stop clickhouse && docker rm clickhouse
    ```bash
    npm run dev 2>&1 | head -20
    ```
-   Confirm it says "Start indexing from [your-configured-block]" not "Resuming from [old-block]".
+   Confirm it says `"Start indexing from block [your-configured-block]"` not `"Resuming indexing from block [old-block]"`.
 6. After 30 seconds, verify data is flowing:
    ```bash
    docker exec $CONTAINER_NAME clickhouse-client \
@@ -424,7 +426,7 @@ docker stop clickhouse && docker rm clickhouse
      --query "SELECT COUNT(*) FROM $MAIN_TABLE"
    ```
 
-**Note on crash recovery**: If your indexer died mid-sync (not a wrong-block issue), "Resuming from X" is **expected and correct**. Only investigate if X doesn't match where you expect to be.
+**Note on crash recovery**: If your indexer died mid-sync (not a wrong-block issue), `"Resuming indexing from block X"` is **expected and correct**. Only investigate if X doesn't match where you expect to be.
 
 ### Zero Data After 30 Seconds
 

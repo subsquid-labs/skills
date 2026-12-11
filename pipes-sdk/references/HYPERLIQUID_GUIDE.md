@@ -29,7 +29,7 @@ mkdir hl-indexer && cd hl-indexer
     "dev": "tsx src/index.ts"
   },
   "dependencies": {
-    "@subsquid/pipes": "^1.0.0-beta.10",
+    "@subsquid/pipes": "1.0.0",
     "@clickhouse/client": "^1.14.0",
     "dotenv": "^16.4.7",
     "zod": "^4.3.4"
@@ -82,6 +82,7 @@ PARTITION BY toYYYYMM(timestamp);
 import 'dotenv/config'
 import path from 'node:path'
 import { createClient } from '@clickhouse/client'
+import { PipelineStoppedError } from '@subsquid/pipes'
 import { hyperliquidFillsPortalStream, hyperliquidFillsQuery } from '@subsquid/pipes/hyperliquid'
 import { clickhouseTarget } from '@subsquid/pipes/targets/clickhouse'
 import { z } from 'zod'
@@ -141,26 +142,30 @@ const output = hyperliquidFillsQuery()
   })
 
 export async function main() {
-  await hyperliquidFillsPortalStream({
-    id: 'hl-perps-fills',
-    portal: {
-      url: 'https://portal.sqd.dev/datasets/hyperliquid-fills',
-      finalized: true,
+  const client = createClient({
+    username: env.CLICKHOUSE_USER,
+    password: env.CLICKHOUSE_PASSWORD,
+    url: env.CLICKHOUSE_URL,
+    database: env.CLICKHOUSE_DATABASE,
+    clickhouse_settings: {
+      date_time_input_format: 'best_effort',
+      date_time_output_format: 'iso',
+      input_format_skip_unknown_fields: 0,
     },
-    outputs: output,
   })
-    .pipeTo(
+
+  try {
+    await hyperliquidFillsPortalStream({
+      id: 'hl-perps-fills',
+      portal: {
+        url: 'https://portal.sqd.dev/datasets/hyperliquid-fills',
+        apiKey: process.env.PORTAL_API_KEY,
+        finalized: true,
+      },
+      outputs: output,
+    }).pipeTo(
       clickhouseTarget({
-        client: createClient({
-          username: env.CLICKHOUSE_USER,
-          password: env.CLICKHOUSE_PASSWORD,
-          url: env.CLICKHOUSE_URL,
-          database: env.CLICKHOUSE_DATABASE,
-          clickhouse_settings: {
-            date_time_input_format: 'best_effort',
-            date_time_output_format: 'iso',
-          },
-        }),
+        client,
         onStart: async ({ store }) => {
           const migrationsDir = path.join(process.cwd(), 'migrations')
           await store.executeFiles(migrationsDir)
@@ -179,6 +184,11 @@ export async function main() {
         },
       }),
     )
+  } catch (err) {
+    if (!(err instanceof PipelineStoppedError)) throw err
+  } finally {
+    await client.close()
+  }
 }
 
 void main()
@@ -191,7 +201,7 @@ If you don't have a running ClickHouse container, create one:
 ```yaml
 services:
   clickhouse:
-    image: clickhouse/clickhouse-server
+    image: clickhouse/clickhouse-server:26.8
     container_name: clickhouse
     ports:
       - "127.0.0.1:8123:8123"
@@ -443,9 +453,9 @@ Hyperliquid timestamps work differently from EVM indexers:
 - The recommended pattern is `new Date(block.header.timestamp).toISOString()` which produces strings like `"2026-03-17T12:00:00.000Z"`
 - ClickHouse accepts these ISO strings when configured with `date_time_input_format: 'best_effort'` and a `DateTime64(3, 'UTC')` column
 
-**Do NOT divide by 1000** here — the ISO string approach already carries millisecond precision, and `DateTime64(3, 'UTC')` expects it. Epoch seconds in a `DateTime64(3)` column land in 1970.
+**Do NOT divide by 1000** here — passing ISO strings with `date_time_input_format: 'best_effort'` works across all ClickHouse versions, including ClickHouse `26.8+` (which interprets numeric JSON inputs to `DateTime64` as seconds rather than milliseconds).
 
-For EVM indexers the divisor is not a fixed rule either: it depends on the ClickHouse column precision. See [SCHEMA_GUIDE.md](SCHEMA_GUIDE.md#timestamp-handling) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md#error-pattern-5c-timestamps-show-1970-dates).
+For EVM indexers, CLI `1.0.0` defaults to `DateTime` (Unix seconds); check your column type before picking a conversion. See [SCHEMA_GUIDE.md](SCHEMA_GUIDE.md#timestamp-handling) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md#error-pattern-5c-timestamps-show-1970-dates).
 
 ## Common Gotchas
 
@@ -471,7 +481,7 @@ For EVM indexers the divisor is not a fixed rule either: it depends on the Click
 
 ### 3. No event decoder: build and transform the query output
 
-Hyperliquid fills don't use `evmEventDecoder`. Call `.build().pipe(...)` on the query output; the transform receives `Block[]` where each block has `header` and `fills`. Pass that chain as the stream's `outputs`. Source-level `.pipe()` no longer exists in the beta API.
+Hyperliquid fills don't use `evmEventDecoder`. Call `.build().pipe(...)` on the query output; the transform receives `Block[]` where each block has `header` and `fills`. Pass that chain as the stream's `outputs`. Source-level `.pipe()` does not exist in SDK `1.0.0`.
 
 ### 4. Persistent targets use the finalized stream
 

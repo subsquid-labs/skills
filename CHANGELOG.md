@@ -7,17 +7,49 @@ detail lives in the auto-generated section of each
 
 ## Unreleased
 
+### New
+
+- `migrate-to-portal` now covers Substrate (`@subsquid/substrate-processor@^9`) and
+  Tron (`@subsquid/tron-processor@^1`) Portal migrations alongside EVM and Solana,
+  and surfaces the **January 10, 2027 at 12:00 UTC** v2 archive gateway hard
+  shutdown across code, environment variables, backfills, and Substrate typegen
+  metadata.
+
 ### Improved
 
+- `pipes-sdk` now scaffolds and documents the stable `1.0.0` releases of Pipes SDK,
+  CLI, and UI. Generated projects use `npx @subsquid/pipes-cli@1.0.0`, automatic
+  proxy ABI resolution with `@subsquid/evm-typegen@^4`, ClickHouse 26.8 (`DateTime`
+  seconds), Drizzle `tablesFilter`, and clean `SIGTERM`/`SIGINT` shutdown, and the
+  references cover Portal API keys, strict EVM block schemas with built-in chain
+  presets, experimental Portal + JSON-RPC fallback, factory resume checks, automatic
+  Postgres snapshot evolution, Pipes UI `config.yaml` setup, and BigQuery `1.0.0`
+  stream cleanup and DML retries.
+- `portal` reflects Portal `v0.17.0` adaptive stream windows and byte-budget
+  overload responses, links `status.sqd.dev` for live incident checks, and updates
+  MCP and setup guidance for Portal MCP `v0.8.7` (direct EVM, Solana, and Bitcoin
+  transaction and address lookups, Tron convenience tools, non-EVM schema resources,
+  and Pipes SDK `1.0.0` API key wiring).
 - `migrate-to-portal` keeps an EVM squid's database: the migrated squid continues
   from the last block it processed instead of re-syncing, and the skill lists the
   conditions for that and the two old-handler traps the switch can expose.
 - `migrate-to-portal` chooses the EVM data source from the dataset's metadata: Portal
   for real-time datasets, Portal with an RPC fallback for datasets without real-time
-  data, and the RPC source for networks without a Portal dataset.
+  data (`@subsquid/squid-sdk` `0.9.x` failover), and the RPC source for networks
+  without a Portal dataset.
 
 ### Fixed
 
+- `pipes-sdk` fixes the `defineAbi` import path (`@subsquid/pipes/evm`), updates
+  RPC latency watcher examples to iterate `LatencySample[]`, replaces internal
+  `readAll` in testing examples with `for await`, removes stale CLI `beta.3`
+  typegen-5 and `DateTime(3)` millisecond claims, and fixes a broken
+  `DEPLOYMENT_OPTIONS.md` reference in `PATTERNS.md`.
+- `portal` removes the stale Tron timestamp approximation caveat (fixed in Portal
+  `v0.16.5`), the future-clamping caveat (no longer reproduces), and the outdated
+  claim that MCP lacks Bitcoin address filtering.
+- `squid-perf` fixes a broken 404 CLI docs link and a redirecting auth docs link in
+  `scripts/preflight.sh`.
 - `migrate-to-portal` names the first releases with the fixes the EVM migration
   needs: `@subsquid/squid-sdk` 0.8.0 (the fallback leaves a Portal dataset without
   real-time data at its head; RPC filters match case-insensitively) and
