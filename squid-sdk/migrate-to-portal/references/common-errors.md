@@ -6,7 +6,7 @@ Each entry maps back to a step in `evm-migration.md` or `solana-migration.md`.
 
 ## Squids still on the v2 gateway
 
-Self-hosted v2 gateway calls have needed an API key since 2026-05-19 12:00 UTC ([announcement](https://docs.sqd.dev/announcements/gateway-api-keys)); SQD Cloud injects the key itself. Migrating to Portal removes the requirement. `v2-auth.md` is the path for an EVM squid that stays on v2 for now. The Solana v2 gateway has kept only the last 30 days of data since 2026-06-01 and is scheduled for removal, so a Solana squid that hits these errors migrates.
+**All `v2.archive.subsquid.io` gateways shut down permanently on January 10, 2027 at 12:00 UTC** ([announcement](https://docs.sqd.dev/announcements/v2-gateway-retirement)) — affecting **both SQD Cloud and self-hosted squids, even with a gateway API key**. Self-hosted v2 calls have also needed an API key since 2026-05-19 12:00 UTC ([announcement](https://docs.sqd.dev/announcements/gateway-api-keys)). Migrating to Portal removes the v2 dependency completely. `v2-auth.md` is strictly a temporary bridge until January 10, 2027 for an EVM squid; Solana's v2 gateway has kept only 30 days of data since 2026-06-01 and shuts down with the rest.
 
 ### `TS2353: 'apiKey' does not exist in type 'GatewaySettings'`
 
@@ -310,9 +310,9 @@ The first at `tsc` on `run(dataSource, db, ...)`, the second on the first batch 
 
 **Fix:** upgrade `@subsquid/squid-sdk` to 0.8.0 or later, or lowercase addresses, topics and sighashes in `where`.
 
-### A fallback source stays at the Portal head and never switches to RPC
+### A fallback source stays at the Portal head and never switches to RPC (or throws on concurrent streams)
 
-On a dataset with `"real_time": false`. **Cause:** in `@subsquid/squid-sdk` 0.7.2 the fallback treats Portal's empty polls at its own head as progress. **Fix:** upgrade `@subsquid/squid-sdk` to 0.8.0 or later.
+On a dataset with `"real_time": false`, `@subsquid/squid-sdk` `0.7.2` treated Portal's empty polls as progress. **Fix:** upgrade `@subsquid/squid-sdk` to `0.9.x` (checked `0.9.1` on 2026-12-11 via `npm view @subsquid/squid-sdk version`; fails over a lost Portal in ~13 s, enforces `switchUpProbationMs`, and tracks `sqd_fallback_source_refusals`). Note that since `0.8.0` a fallback source throws if a second stream is opened while the first is still running — build one fallback source per concurrent stream (`run()` closes each stream automatically).
 
 ### Hot-block rollbacks crash the store
 

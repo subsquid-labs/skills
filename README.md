@@ -10,7 +10,7 @@ Skills follow the [Agent Skills](https://agentskills.io/) format.
 |-------|----------|
 | [**pipes-sdk**](./pipes-sdk/) | Build, fix, validate and deploy blockchain indexers with the Pipes SDK (EVM, Solana, Tron, Bitcoin, Hyperliquid) |
 | [**portal**](./portal/) | Query blockchain data through SQD Portal (EVM, Solana, Substrate, Bitcoin, Tron, Hyperliquid), choose between Portal MCP, the Stream API over curl, and an indexer, and set up an agent with the Portal MCP server and a Portal API key |
-| [**migrate-to-portal**](./squid-sdk/migrate-to-portal/) | Migrate an existing Squid SDK indexer (EVM or Solana) off the v2 gateway onto Portal |
+| [**migrate-to-portal**](./squid-sdk/migrate-to-portal/) | Migrate an existing Squid SDK indexer (EVM, Solana, Substrate, or Tron) off the retiring v2 archive gateway (hard shutdown January 10, 2027) onto Portal |
 | [**squid-perf**](./squid-sdk/squid-perf/) | Measure how long Squid SDK deployments took to sync, and compare them |
 
 ## Installation
