@@ -1,6 +1,6 @@
 # SDK 1.0 Features & Testing
 
-Reference for SDK 1.0+ APIs: ranges, `defineAbi`, query builders, EVM schema presets, Portal + RPC fallback, graceful shutdown, typed errors, decode-error hooks, testing utilities, Tron/Bitcoin streams, targets, custom targets, and observability. Examples target `@subsquid/pipes@1.0.0`, which was npm `latest` on 2026-12-11 (the `beta` and `alpha` tags point to older prereleases). Re-check with `npm view @subsquid/pipes dist-tags --json`.
+Reference for SDK 1.0+ APIs: ranges, `defineAbi`, query builders, EVM schema presets, Portal + RPC fallback, graceful shutdown, typed errors, decode-error hooks, testing utilities, Tron/Bitcoin streams, targets, custom targets, and observability. Examples target `@subsquid/pipes@1.0.1`, which was npm `latest` on 2026-12-11 (the `beta` and `alpha` tags point to older prereleases). Re-check with `npm view @subsquid/pipes dist-tags --json`.
 
 ## Renamed in the Beta Line
 
@@ -26,7 +26,7 @@ The 1.0 line removed pre-1.0 aliases and renamed several exports. Code written a
 
 Prefer the `evmQuery()`, `solanaQuery()`, `hyperliquidFillsQuery()`, `tronQuery()`, and `bitcoinQuery()` factories over direct query-builder constructors. A query builder may be passed directly as `outputs`; call `.build()` before chaining `.pipe()` transforms. Source-level `.pipe()` / `.pipeComposite()` was removed: put one chainable output or a named output record inside the source's required `outputs` option. `StreamData<Out>` and `ChainStreamOptions<Out>` are shared across EVM, Solana, Bitcoin, Tron, and Hyperliquid fills.
 
-Other breaking renames to check when upgrading: `RunConfig` → `PipeContext`, `createDevRunner` → `devRunner`, `ResultOf<T>` → `OutputOf<T>`, `BatchCtx` → `BatchContext`, and `PortalClientOptions` duration keys end in `Ms` (`maxIdleTimeMs`, `maxWaitTimeMs`, `headPollIntervalMs`). Metrics use `sqd_processed_block` / `sqd_end_block`, the preview endpoint is `/preview/transformation`, and profiler options use `name` instead of `id`.
+Other breaking renames to check when upgrading: `RunConfig` → `PipeContext`, `createDevRunner` → `devRunner`, `ResultOf<T>` → `OutputOf<T>`, `BatchCtx` → `BatchContext`, `StartState`/`ProgressState` → `StartEvent`/`ProgressEvent` (exported from `@subsquid/pipes` since `1.0.1` alongside `CompleteEvent` and `ProgressTrackerOptions`), and `PortalClientOptions` duration keys end in `Ms` (`maxIdleTimeMs`, `maxWaitTimeMs`, `headPollIntervalMs`). Metrics use `sqd_processed_block` / `sqd_end_block`, the preview endpoint is `/preview/transformation`, and profiler options use `name` instead of `id`.
 
 ## Time-Based Ranges
 
@@ -52,6 +52,7 @@ evmEventDecoder({ range: { from: 'latest' }, ... })
 ```
 
 **Strict numeric rules (1.0.0):**
+- **`to` is inclusive.** A block number in `to` is the last block read. An ISO date in `to` resolves to the first block at or after that time, so the range includes that one block; for a window that must end strictly before a timestamp, resolve block numbers and subtract 1 from `to`.
 - In `PortalRange`, a `number` is **always a block or slot number**, never a Unix timestamp. Pass an ISO string or `Date` for time-based bounds.
 - `query.includeAllBlocks(range?)` takes a strict `Range` (`{ from: number; to?: number }` — numbers only, no dates or `'latest'`).
 - Inverted ranges (`from > to`) and unresolvable timestamps throw `BlockRangeConfigurationError` (`E0002`).
@@ -283,7 +284,7 @@ Use it for known-bad historical records (e.g. an event whose data layout changed
 
 ## Testing with `@subsquid/pipes/testing/evm`
 
-Test pipe logic end-to-end without hitting a real portal. Requires `vitest` and `viem` as dev dependencies (note: importing `@subsquid/pipes/testing` currently requires `viem` to be installed).
+Test pipe logic end-to-end without hitting a real portal. From `@subsquid/pipes@1.0.1` onward, `@subsquid/pipes/testing` loads without `viem` installed (only `@subsquid/pipes/testing/evm` requires `viem` as a dev dependency alongside `vitest`; in `1.0.0`, `viem` was required for both).
 
 The library provides:
 - **`mockPortal`** (from `@subsquid/pipes/testing`): spin up a mock portal HTTP server that holds a chain and answers each query from it

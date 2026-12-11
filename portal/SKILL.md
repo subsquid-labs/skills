@@ -5,7 +5,7 @@ license: Apache-2.0
 allowed-tools: Bash WebFetch WebSearch
 metadata:
   author: subsquid
-  version: "1.6.6"
+  version: "1.6.7"
   category: portal-core
 ---
 
@@ -82,7 +82,8 @@ Done when the slug answers `200` (or `portal_list_networks` returns it), it is a
   TO=$(curl -s https://portal.sqd.dev/datasets/base-mainnet/head | jq -r .number)
   ```
 
-  The endpoint takes Unix seconds and returns the first block at or after that time (including millisecond-timestamp datasets such as Tron, Substrate, and Hyperliquid). A future timestamp answers `404` `not_found`. Block times vary too much for `(now - ts) / block_time` arithmetic. MCP time-based tools take the window directly (`"last hour"`, `"past 30 minutes"`).
+  The endpoint takes Unix seconds and returns the first block at or after that time (including millisecond-timestamp datasets such as Tron, Substrate, and Hyperliquid). A window that ends at a past time ends one block before the block the lookup returns. A future timestamp answers `404` `not_found`. Block times vary too much for `(now - ts) / block_time` arithmetic (Hyperliquid produces about 14 blocks a second). After querying, check the `timestamp` of the first and last returned block against the requested window: header timestamps are Unix seconds on EVM, Solana, and Bitcoin, and milliseconds on Hyperliquid, Tron, and Substrate. MCP time-based tools take the window directly (`"last hour"`, `"past 30 minutes"`).
+- **A transaction hash (Stream API)** becomes a block number through an Ethereum JSON-RPC `eth_getTransactionByHash` call on a public RPC for that chain, because the Stream API filters by block range and has no hash filter (MCP supports direct `transaction_hash` lookups in step 4). Query that one block and keep the rows whose `transactionHash` or `transactionIndex` matches.
 
 Done when every address in the request has a source you can cite and the range has an explicit first and last block or an MCP time window.
 
@@ -102,6 +103,8 @@ curl -sS --compressed -X POST "https://portal.sqd.dev/datasets/{slug}/stream" \
   -H "accept: application/x-ndjson" \
   --data @query.json > results.ndjson
 ```
+
+Send requests with `curl`. Portal answers `403` to Python's default `urllib` client, which reads like a credential problem and is not one.
 
 ```json
 {

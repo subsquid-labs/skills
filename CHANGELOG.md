@@ -7,6 +7,38 @@ detail lives in the auto-generated section of each
 
 ## Unreleased
 
+### Improved
+
+- `pipes-sdk` adds a working factory recipe for recent windows (history pass plus a
+  batched `viem` Multicall3 emitter confirmation fallback), rewrites `PATTERNS.md`
+  around runnable `1.0.x` decoder layouts, replaces `VALIDATION.md` with five checks
+  covering EVM, Solana, Hyperliquid, external RPC/candle verification, and token
+  decimals, adds `tsc --noEmit` to build setup, and reflects `@subsquid/pipes`
+  `1.0.1` (`@subsquid/pipes/testing` loads without `viem`, exported progress types,
+  and accurate progress logging).
+- `portal` documents single-transaction trace lookups from a tx hash, joining
+  Bitcoin outputs to parent `txid` via `transactionIndex`, checking returned block
+  timestamps against the requested window, and using `curl` instead of Python's
+  default `urllib` (which receives `403`).
+- `migrate-to-portal` records a `tsc --noEmit` baseline before edits, ships a
+  runnable Solana height-to-slot bisection script, verifies stored rows against an
+  RPC before declaring done, and documents regenerating stale `@subsquid/evm-abi`
+  (`fun` → `func`) ABI modules.
+
+### Fixed
+
+- `migrate-to-portal` removes `* 1000` from the Solana example and adds a dedicated
+  millisecond-timestamp migration step because `@subsquid/solana-stream` `1.x`
+  already delivers `block.header.timestamp` in milliseconds.
+- `pipes-sdk` removes the non-existent `wildcardContracts` option, wrong
+  `factory_contracts` SQLite table name, and contradictory `sync`-clearing advice
+  from `PATTERNS.md`, aligns `SCHEMA_GUIDE.md` with the CLI's `UInt256`/`Int256`
+  and `CollapsingMergeTree(sign)` tables, notes inclusive `range.to` bounds and
+  Solana instruction variants, and updates `HYPERLIQUID_GUIDE.md` and `portal` to
+  state ~14 blocks/sec and that fills carry no liquidation flag.
+- `portal` fixes the Solana pre-build instruction volume command to count
+  instructions (`jq`) instead of blocks (`wc -l`).
+
 ## December 11, 2026 — v1.1.1
 
 ### New

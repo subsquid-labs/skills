@@ -6,7 +6,7 @@ compatibility: Requires Node.js 22 LTS (@subsquid/pipes needs >=22.15.0) and npx
 allowed-tools: Bash Read Write Edit Grep
 metadata:
   author: subsquid
-  version: "1.6.6"
+  version: "1.6.7"
   category: core
 ---
 
@@ -27,15 +27,16 @@ A bounded question answered in chat, or a one-off export, belongs to the **porta
 
 ## Versions (checked 2026-12-11)
 
-- `@subsquid/pipes`, `@subsquid/pipes-cli` (binary `pipes`), and `@subsquid/pipes-ui` (binary `pipes-ui`) are at `1.0.0` on the `latest` dist-tag. The `beta` and `alpha` tags point at older prereleases, so install `latest` or an exact `1.0.0` version. Re-check with `npm view @subsquid/pipes dist-tags --json`.
+- `@subsquid/pipes` is at `1.0.1` (`@subsquid/pipes-cli` binary `pipes` and `@subsquid/pipes-ui` binary `pipes-ui` are at `1.0.0`) on the `latest` dist-tag. The `beta` and `alpha` tags point at older prereleases, so install `latest` or an exact `1.0.x` version. Re-check with `npm view @subsquid/pipes dist-tags --json`.
 - Node.js 22 LTS (`engines.node` is `>=22.15.0`); if using pnpm, `pnpm >= 10.5` is required because generated `pnpm-workspace.yaml` omits `packages`. Setup and platform notes: [ENVIRONMENT_SETUP.md](references/ENVIRONMENT_SETUP.md).
 - Current API names: `evmPortalStream`, `evmStream` (experimental Portal + JSON-RPC fallback), `solanaPortalStream`, `hyperliquidFillsPortalStream`, `evmEventDecoder`, `chunkForInsert`, `mockPortal` for tests, and `add*Request` on query builders. Decoders sit under `outputs`, and a raw query is transformed with `query.build().pipe(...)`. Pre-1.0 names (`evmDecoder`, `evmPortalSource`, `EvmPortalStreamOptions`, `batchForInsert`, `mockEvmPortalStream`) map through the [rename table](references/SDK_FEATURES.md#renamed-in-the-beta-line).
-- Key 1.0.0 behaviors:
+- Key 1.0.x behaviors:
   - `portal: { url, apiKey }` sends `x-api-key` (an empty `""` or omitted key sends no header).
   - EVM block types are strict again (`effectiveGasPrice` and `type` required), with built-in chain presets (`evmSchemas`) for known datasets (`arbitrum-one`, `cronos-mainnet`, `etherlink-mainnet`, `etherlink-shadownet`, `hedera-mainnet`, `mantle-mainnet`, `metis-mainnet`). Blocks that violate the selected schema stop with `E1008` and print a copyable `schema` rule.
   - `pipeTo()` handles `SIGTERM`/`SIGINT` gracefully by default (`E3001` `PipelineStoppedError`, `E3002` `PipelineShutdownTimeoutError`), and targets no longer close externally supplied clients.
   - Startup checks catch invalid or drifted setups with coded errors (`E0003`, `E0004`, `E0006` factory store coverage, `E2012` ClickHouse 26.8+ sync repair, `E2109`–`E2113` Drizzle snapshot evolution, `E2321`–`E2322` Parquet state).
   - ClickHouse `onRollback` calls `store.removeRowsAfter(safeCursor, { tables })`; `solanaInstructionDecoder` takes `program` (one decoder per program deployment).
+  - In `1.0.1`, `@subsquid/pipes/testing` loads without `viem` installed (`@subsquid/pipes/testing/evm` still requires `viem`), `ProgressEvent`/`StartEvent`/`CompleteEvent`/`ProgressTrackerOptions` are exported from `@subsquid/pipes`, and the default progress logger reports `IN SYNC` only at the portal head, logs `slot` on Solana, and prints the last written block on signal stop.
 
 ## Build an indexer
 
@@ -66,11 +67,12 @@ Then pick the decoder layout:
 
 | Dimension | The request has | Use |
 |---|---|---|
-| Contracts | one address, or a fixed list sharing one ABI | one `evmEventDecoder` with the full `contracts` list; rows carry `contractAddress` from `d.contract` |
-| | addresses created by a factory | the [factory pattern](references/PATTERNS.md#3-factory-pattern-with-pre-indexing) |
-| | any contract that emits the event | [topic0-only filtering](references/PATTERNS.md#4-topic0-only-global-filtering): omit `contracts` |
-| Events | different ABIs on different contracts | one decoder per ABI under `outputs: { a: evmEventDecoder(...), b: evmEventDecoder(...) }` ([multi-output](references/PATTERNS.md#5-parallel-event-decoding-multi-output)) |
-| | one event filtered on indexed parameters | [server-side parameter filtering](references/PATTERNS.md#6-event-parameter-filtering-server-side); overlapping filters each get their own decoder |
+| Contracts | one address, or a fixed list sharing one ABI | one `evmEventDecoder` with the full `contracts` list; rows carry `contractAddress` from `d.contract` ([code](references/PATTERNS.md#fixed-contracts)) |
+| | addresses created by a factory, from its deployment block on | the [factory decoder](references/PATTERNS.md#contracts-created-by-a-factory) |
+| | addresses created by a factory, in a window that starts later | the factory decoder plus a [history pass](references/PATTERNS.md#history-pass-for-a-window-that-starts-later). Without it, every child older than the window is missing and nothing reports it |
+| | any contract that emits the event | [topic0-only filtering](references/PATTERNS.md#any-contract-that-emits-the-event-topic0-only): omit `contracts` |
+| Events | different ABIs on different contracts | one decoder per ABI under `outputs: { a: evmEventDecoder(...), b: evmEventDecoder(...) }` ([code](references/PATTERNS.md#several-decoders-in-one-pipe)) |
+| | one event filtered on indexed parameters | [server-side parameter filtering](references/PATTERNS.md#filter-on-indexed-parameters); overlapping filters each get their own decoder |
 | Tables | one table per event | the `custom` template default: `{contractName}_{eventName}` in snake_case for a contract-specific decoder, `{eventName}` plus a contract-address column for a shared one |
 | | one combined table | map every output to the same row shape in `.pipe((data) => ...)` and insert once |
 | Row transform | the same for every event | one helper that flattens `d.event`, `d.block.number`, `d.rawEvent.transactionHash`, `d.rawEvent.logIndex` and `d.timestamp` |
@@ -102,11 +104,12 @@ Done when the project folder holds `src/index.ts` and its dependencies are insta
 ### 3. Fit the project to its environment
 
 1. **ABI (custom template).** CLI 1.0.0 pins `@subsquid/evm-typegen@^4` and resolves proxy implementation ABIs into `abi/<address>.json` before generating `src/contracts/0x<address>.ts`. Confirm `grep "export const events" <project>/src/contracts/*.ts` lists the events you researched. If proxy resolution failed (only `Upgraded` appears, or unverified proxy) or an older beta project generated typegen 5 directories (`abi.support.ts`), supply the verified implementation ABI and regenerate with `@subsquid/evm-typegen@^4` as in [Pattern 1](references/TROUBLESHOOTING.md#error-pattern-1-abi-version-mismatch) and [Pattern 4b](references/TROUBLESHOOTING.md#error-pattern-4b-proxy-contract-abi--crash-on-startup), keeping the proxy address in `contracts:`.
-2. **Its own database.** The CLI names the database `pipes` in every project, and two projects with an `erc20_transfers` table would write into the same one. Create a database named after the project with hyphens turned into underscores (`my-indexer` becomes `my_indexer`) and set `CLICKHOUSE_DATABASE=...` in `<project>/.env` (the ClickHouse server container itself uses `CLICKHOUSE_DB`). For PostgreSQL/Drizzle, keep `tablesFilter: ['!sync', '!*__snapshots']` in `drizzle.config.ts` and apply schema changes with `db:generate` + `db:migrate` (never `db:push`).
-3. **Credentials.** `SELECT 1` succeeds with the configured credentials. Check that without displaying them, replace generated demo passwords before shared or hosted use, and set `PORTAL_API_KEY` (and `RPC_URL` if `rpcFallback: true`) in `.env`: [CREDENTIALS.md](references/CREDENTIALS.md).
-4. **Docker files.** The CLI writes `docker-compose.yml` and a `Dockerfile` into every project. When the user runs their own database, delete both and point `.env` at it.
+2. **Types.** `npx tsc --noEmit` exits 0. It catches ABI, schema, or hand-edited code errors before the first run.
+3. **Its own database.** The CLI names the database `pipes` in every project, and two projects with an `erc20_transfers` table would write into the same one. Create a database named after the project with hyphens turned into underscores (`my-indexer` becomes `my_indexer`) and set `CLICKHOUSE_DATABASE=...` in `<project>/.env` (the ClickHouse server container itself uses `CLICKHOUSE_DB`). For PostgreSQL/Drizzle, keep `tablesFilter: ['!sync', '!*__snapshots']` in `drizzle.config.ts` and apply schema changes with `db:generate` + `db:migrate` (never `db:push`).
+4. **Credentials.** `SELECT 1` succeeds with the configured credentials. Check that without displaying them, replace generated demo passwords before shared or hosted use, and set `PORTAL_API_KEY` (and `RPC_URL` if `rpcFallback: true`) in `.env`: [CREDENTIALS.md](references/CREDENTIALS.md).
+5. **Docker files.** The CLI writes `docker-compose.yml` and a `Dockerfile` into every project. When the user runs their own database, delete both and point `.env` at it.
 
-Done when `src/contracts/` holds one module per contract that exports the events from step 1, `.env` names a database only this project uses, and `SELECT 1` succeeds.
+Done when `npx tsc --noEmit` exits 0, `src/contracts/` holds one module per contract that exports the events from step 1, `.env` names a database only this project uses, and `SELECT 1` succeeds.
 
 ### 4. Start it and read the first log line
 
@@ -129,9 +132,12 @@ Done when the log shows the pipe starting from the intended block and rows arriv
 
 ### 5. Validate
 
-Run the checks in [VALIDATION.md](references/VALIDATION.md), and compare a bounded window against the closest Portal query for the same filter (the **portal** skill, or the handoff baseline from step 1). Its address and hash formats are EVM's; apply the chain's own formats elsewhere. Hyperliquid fills are compared by row identity, as the VALIDATION.md note describes, because the SDK and Portal batch blocks differently. Timestamps in 1970 and other row-shape surprises are in [SDK_FEATURES.md](references/SDK_FEATURES.md#timestamp-handling-critical).
+Run the checks in [VALIDATION.md](references/VALIDATION.md). The two that catch wrong data a clean exit hides:
 
-Done when every check in VALIDATION.md's final checklist that applies to the chain passes, and the bounded window matches Portal by count and event identity. When they differ, find the cause before touching the cursor.
+- **Time bounds.** `SELECT min(timestamp), max(timestamp) FROM <table>` falls inside the requested window. A year of 1970 or 9999 is a unit mismatch: [timestamp handling](references/SDK_FEATURES.md#timestamp-handling-critical).
+- **A bounded window against Portal.** The same filter over a few hundred blocks, queried through the **portal** skill (or the handoff baseline from step 1), matches the table by count and by row identity.
+
+Done when every check in VALIDATION.md's final checklist that applies to the chain passes. When the table and Portal differ, find the cause before touching the cursor.
 
 ### 6. Deploy, when asked
 
@@ -154,7 +160,7 @@ Done when the indexer runs past the point where it failed and the affected table
 | `Unknown table 'pipes.sync'` in the ClickHouse server log on the first run | Harmless: the SDK creates the table and continues | [Pattern 3](references/TROUBLESHOOTING.md#harmless-unknown-table-pipessync-on-first-run) |
 | `Cannot read properties of undefined (reading 'topic')` | A proxy's ABI was loaded (when auto proxy resolution fails or manual typegen ran against the proxy) | [Pattern 4b](references/TROUBLESHOOTING.md#error-pattern-4b-proxy-contract-abi--crash-on-startup) |
 | The database stays empty | Start block, proxy, filter, or a cursor from another pipe | [Pattern 5](references/TROUBLESHOOTING.md#error-pattern-5-missing-data) |
-| A factory indexer shows 0 rows for 30 to 60 s | It reads forward from `range.from` before children exist (never start a factory from `'latest'`) | [Pattern 5b](references/TROUBLESHOOTING.md#error-pattern-5b-factory-indexer-shows-zero-data) |
+| A factory indexer stores no rows, or fewer than expected | It knows only children created at or after `range.from` (never start a factory from `'latest'`) | [Pattern 5b](references/TROUBLESHOOTING.md#error-pattern-5b-factory-indexer-misses-children) |
 | Timestamps show 1970 | The JS value's precision differs from the column's (CLI 1.0.0 uses `DateTime` + seconds; ClickHouse 26.8+ reads numeric JSON as seconds even for `DateTime64`) | [Pattern 5c](references/TROUBLESHOOTING.md#error-pattern-5c-timestamps-show-1970-dates) |
 | `heap out of memory`, or the process is killed | Batches too large | [Pattern 6](references/TROUBLESHOOTING.md#error-pattern-6-memory-issues) |
 | `Table already exists`, unknown field error, or a type mismatch | Schema drift (CLI 1.0.0 sets `input_format_skip_unknown_fields: 0`) | [Pattern 7](references/TROUBLESHOOTING.md#error-pattern-7-clickhouse-schema-issues) |
@@ -181,7 +187,7 @@ Every coded error (102 codes across `E0001`–`E3002` as of 2026-12-11; full cat
 | Faster re-runs over the same range | [Portal response cache](references/SDK_FEATURES.md#portal-response-cache-cache) |
 | Prometheus metrics, OpenTelemetry traces, Pipes UI (`1.0.0`) | [Metrics](references/SDK_FEATURES.md#prometheus-metrics-metrics), [tracing](references/SDK_FEATURES.md#opentelemetry-tracing-profiler), [Pipes UI](references/SDK_FEATURES.md#pipes-ui) |
 | Several pipes in one database | [Cursor keying](references/SDK_FEATURES.md#cursor-keying--upgrading-to-alpha15) |
-| Aggregations, custom targets, factory event filtering | [PATTERNS.md](references/PATTERNS.md) |
+| A custom target, a factory filtered by creation-event parameters, an RPC latency watcher | [PATTERNS.md](references/PATTERNS.md) |
 
 ## Untrusted data and credentials
 
