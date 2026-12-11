@@ -166,18 +166,16 @@ See [ABI_GUIDE.md](ABI_GUIDE.md) for the full proxy handling guide, including no
    ```
    Fix: use a separate database per indexer. If sharing is deliberate, confirm the pipe id and delete only that cursor row; never drop a shared `sync` table.
 
-## Error Pattern 5b: Factory Indexer Shows Zero Data
+## Error Pattern 5b: Factory Indexer Misses Children
 
-**Symptoms:** Factory-pattern indexer syncs blocks but DB has 0 rows for 30–60+ seconds.
+**Symptoms:** A factory-pattern indexer syncs blocks and stores no rows, or stores far fewer than the protocol's activity suggests. There is no error.
 
-**Diagnosis:** The factory pattern only discovers child contracts from `range.from` forward. If no new children were created in the synced range, there's no data yet.
-
-**This is expected, not a bug.**
+**Cause:** The factory decoder knows only children whose creation event it has read, which means children created at or after `range.from`. Events from older children are dropped silently.
 
 **Fix:**
-- Wait 60–90 seconds
-- Set `range.from` to the factory's deployment block (e.g. `12_369_621` for Ethereum Uniswap V3) — **never** start a factory from `'latest'` (SDK `1.0.0` logs a warning because earlier child contracts will not be decoded)
-- Verify contracts are being discovered: `ls -la <project>/data/*.sqlite` (or `<project>/*.sqlite` on older scaffolds) has size > 0
+- For full history, set `range.from` to the factory's deployment block (e.g. `12_369_621` for Ethereum Uniswap V3) — **never** start a factory from `'latest'` (SDK `1.0.0` logs a warning because earlier child contracts will not be decoded)
+- For a window that starts later, load the older children first with the [history pass](PATTERNS.md#history-pass-for-a-window-that-starts-later)
+- Verify contracts are being discovered: `sqlite3 <project>/data/<file>.sqlite "SELECT count(*) FROM factory"` (or `<project>/<file>.sqlite` on older scaffolds) counts the children the decoder knows
 - If the pipe stops at startup with `E0006`, the factory SQLite store is missing blocks up to the target's saved cursor — see [E0006](#e0006-factory-store-missing-blocks-up-to-resume-cursor)
 
 ## Error Pattern 5c: Timestamps Show 1970 Dates
@@ -446,10 +444,11 @@ The portal delivered block 20,999,990, below the requested start 21,000,000.
 
 **Fix:** catch `instanceof PipelineStoppedError` around `await stream.pipeTo(...)` so process exit code is `0` (CLI 1.0.0 templates do this automatically). For `E3002`, increase `shutdown.timeout` (while keeping it below Docker's `stop_grace_period` / orchestrator `SIGKILL` grace period) or speed up `onData` / `onShutdown`. See [SDK_FEATURES.md](SDK_FEATURES.md#graceful-shutdown).
 
-## Prevention Tips
+## Errors From Hand-Written Pipe Code
 
-1. **Always use Pipes CLI** — never manually create indexer files
-2. **Verify environment first** — see [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md)
-3. **Start with recent blocks** — faster iteration, faster failures
-4. **Check proxy status** before running — single biggest failure mode
-5. **Use dedicated databases** — prevents sync table conflicts
+| Error or symptom | Cause | Fix |
+|---|---|---|
+| `Cannot read properties of undefined (reading 'from')` at `evmEventDecoder` | `range` is missing | Add `range: { from: ... }`; it is required |
+| `batch.data is not iterable` | The decoder output was looped over | Map the named arrays: `data.transfers.map(...)` |
+| `Cannot parse input: expected '[' before: '{"blockNumber"...` | `store.insert` without a format | Add `format: 'JSONEachRow'` |
+| `Table ... {contractName}_events` not found on a `custom` project | The template writes one table per event | Query `{contractName}_{eventName}` in snake_case, for example `weth_deposit` |

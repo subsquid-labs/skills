@@ -238,7 +238,7 @@ Builder for constructing Hyperliquid fills queries.
 
 | Method | Description |
 |--------|-------------|
-| `.addRange({ from })` | Set the starting block (dataset starts at 750,000,000) |
+| `.addRange({ from, to })` | Set the block range (dataset starts at 750,000,000) |
 | `.addFields({ block, fill })` | Select which fields to include |
 | `.addFillRequest({ range, request })` | Add fill filter (**range is required**) |
 
@@ -266,8 +266,12 @@ All numeric values are native JavaScript `number` (float64), NOT BigInt:
 | `startPosition` | number | Position before this fill |
 | `fillIndex` | number | Stable row index within the block; identify rows by `(block.number, fillIndex)` |
 | `side` | `'B' \| 'A'` | Bid-side or ask-side fill |
-| `dir` | string | "Open Long", "Close Long", "Open Short", "Close Short", "Long > Short", "Short > Long", "Net Child Vaults" |
+| `dir` | string | Perpetuals: "Open Long", "Open Short", "Close Long", "Close Short", "Long > Short", "Short > Long". Spot: "Buy", "Sell". Also seen on 2026-11-11: "Settlement", "Split Outcome", "Merge Outcome", "Negate Outcome" |
 | `crossed` | boolean | true = taker (market order) |
+
+The other selectable fields are `user`, `coin`, `time`, `hash`, `oid`, `tid`, `cloid`, `feeToken`, `builder`, `builderFee` and `twapId`. `time` is the fill's own millisecond timestamp.
+
+**No field marks a liquidation.** The dataset has no `liquidation` field and no `dir` value for one (checked 2026-12-11: requesting `fields.fill.liquidation` fails with `unknown field 'liquidation'`). When the user asks for liquidations, say the fills dataset cannot identify them and report the count as unavailable — zero would be a false answer.
 
 ## Use Case Examples
 
@@ -423,23 +427,11 @@ function classifyAsset(coin) {
 
 ## Choosing a Start Block
 
-The Hyperliquid dataset starts at block **750,000,000**. Blocks increment at roughly **~1 block per second** (not exactly, but close enough for estimation).
+The dataset starts at block **750,000,000** and produces about **14 blocks per second** (measured 14.12 blocks/s over 100,000 blocks on 2026-12-11; re-check by comparing `/head` with an earlier block via `/stream`), so `86,400` blocks/day arithmetic is off by more than an order of magnitude.
 
-**Estimating a "last N days" start block:**
-```
-current_block ≈ 750,000,000 + (seconds since dataset start)
-blocks_per_day ≈ 86,400
-start_block ≈ current_block - (N_days × 86,400)
-```
+Pass ISO dates in `range` or resolve block numbers via Portal's `GET /datasets/hyperliquid-fills/timestamps/{unix-seconds}/block` endpoint (exact from Portal `v0.16.5+`). Then filter rows on `fill.time` in the transform or in SQL, and check `min(timestamp)` and `max(timestamp)` against the window once the run ends.
 
-**Reference points (approximate):**
-- Block 920,000,000 ≈ early March 2026 (~6 months of data)
-- Block 924,000,000 ≈ mid-March 2026 (~last 2-3 weeks)
-- Block 930,000,000 ≈ late March 2026
-
-**To find the current head block**, query the Portal or start an indexer and watch the log output — it prints the target block range.
-
-**Tip:** For testing, start with the last 3-7 days of data. For production dashboards, sync a wider range. A 7-day window for BTC/ETH/SOL yields ~6M fills and takes ~2-3 minutes to sync.
+For a first run, take the last 6 to 24 hours. Twelve hours of BTC, ETH and SOL fills were ~643K rows and synced in about 5 seconds.
 
 ## Computed Fields
 

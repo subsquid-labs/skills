@@ -4,7 +4,7 @@ description: Migrate a Squid SDK indexer (EVM, Solana, Substrate, or Tron) from 
 license: Apache-2.0
 metadata:
   author: subsquid
-  version: "1.2.5"
+  version: "1.2.6"
   category: documentation
 ---
 
@@ -45,7 +45,9 @@ Moves an existing Squid SDK indexer from the v2 archive gateway onto SQD Portal.
 
 6. **Work on a branch,** with Node.js 22 or later.
 
-Done when you can state the chain, the Portal slug that answered and has no announced retirement (or the end date the user accepted) with its `real_time` value, real-time or finalized-only, whether the handler reads from RPC, and any non-code v2 references (env vars, backfills, `specVersions`).
+7. **Record the baseline.** Run `npm install` and `npx tsc --noEmit` before changing anything and keep the output. An error that already exists — such as a generated ABI module that no longer matches the installed `@subsquid/evm-abi` — belongs to the project and has its own fix in `references/common-errors.md`. Without the baseline it reads as a migration regression.
+
+Done when you can state the chain, the Portal slug that answered and has no announced retirement (or the end date the user accepted) with its `real_time` value, real-time or finalized-only, whether the handler reads from RPC, any non-code v2 references (env vars, backfills, `specVersions`), and which type errors existed before the migration.
 
 ## 2. Run the chain's steps
 
@@ -84,9 +86,10 @@ Hot-block support lets the store roll back forked blocks once the indexer reache
    ```
    (Substrate squids keep `.setRpcEndpoint()` for runtime metadata and live blocks; Tron squids keep `.setHttpApi()`.) Also verify deployed SQD Cloud secrets/env vars and external scheduled backfill jobs carry no `v2.archive.subsquid.io` URL.
 2. `npx tsc --noEmit` exits `0`. Look up remaining errors in `references/common-errors.md` (or the chain's reference).
-3. A local run processes blocks: build and start the squid (`npm run build`, `npx squid-typeorm-migration apply`, `node --require=dotenv/config lib/main.js`), and watch progress past the configured start block while rows land in the store. Before switching production, back up your checkpoint and spot-check block hashes and records over a short already-indexed range, then restart and confirm it catches up without calling v2.
+3. A local run processes blocks: build and start the squid the way the project does (its `README.md` and `commands.json` name the commands; commonly `npm run build`, `npx squid-typeorm-migration apply`, `node --require=dotenv/config lib/main.js`), and watch progress past the configured start block while rows land in the store. Before switching production, back up your checkpoint and spot-check block hashes and records over a short already-indexed range, then restart and confirm it catches up without calling v2.
+4. Stored rows are right: pick three rows and compare each with the chain through a public RPC (the EVM transaction receipt's log, or Solana `getBlockTime` for the slot's timestamp). A timestamp in 1970 or tens of thousands of years ahead is a unit error from the handler; see the chain's steps.
 
-Done when all three hold and deployed Cloud secrets / environment variables have been checked for v2 URLs.
+Done when all four hold and deployed Cloud secrets / environment variables have been checked for v2 URLs.
 
 ## 5. Deploy on the existing database
 
