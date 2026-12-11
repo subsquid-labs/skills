@@ -7,6 +7,8 @@ detail lives in the auto-generated section of each
 
 ## Unreleased
 
+## December 11, 2026 — v1.1.2
+
 ### Improved
 
 - `pipes-sdk` adds a working factory recipe for recent windows (history pass plus a
