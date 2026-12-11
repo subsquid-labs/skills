@@ -7,6 +7,8 @@ detail lives in the auto-generated section of each
 
 ## Unreleased
 
+## December 11, 2026 — v1.1.1
+
 ### New
 
 - `migrate-to-portal` now covers Substrate (`@subsquid/substrate-processor@^9`) and
